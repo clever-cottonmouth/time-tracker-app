@@ -1,8 +1,8 @@
 "use client";
+
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { createProject, getProjects } from "@/lib/projects";
 import toast from "react-hot-toast";
 
 type Project = {
@@ -103,7 +103,7 @@ export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(false);
 
-  // form state
+  // Form state
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [membersText, setMembersText] = useState("");
@@ -113,14 +113,17 @@ export default function ProjectsPage() {
     if (!loading && !user) router.push("/login");
   }, [loading, user, router]);
 
+  // Load projects from localStorage on mount
   useEffect(() => {
     let mounted = true;
     (async () => {
       setLoadingProjects(true);
       try {
-        const list = await getProjects(user?.id);
+        // Retrieve projects from localStorage
+        const storedProjects = localStorage.getItem("projects");
+        const projectList: Project[] = storedProjects ? JSON.parse(storedProjects) : [];
         if (!mounted) return;
-        setProjects(Array.isArray(list) ? list : []);
+        setProjects(Array.isArray(projectList) ? projectList : []);
       } catch (err: any) {
         toast.error(err?.message || "Failed to load projects");
       } finally {
@@ -130,7 +133,7 @@ export default function ProjectsPage() {
     return () => {
       mounted = false;
     };
-  }, [user]);
+  }, []);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -144,13 +147,20 @@ export default function ProjectsPage() {
         .split(",")
         .map((m) => m.trim())
         .filter(Boolean);
-      const newProj = await createProject({
+      const newProject: Project = {
+        id: crypto.randomUUID(), // Generate unique ID
         name: name.trim(),
         description: description.trim(),
-        members: members.length ? members : [user?.id ?? ""]
-      });
-      // append newly created project to UI
-      setProjects((prev) => [newProj, ...prev]);
+        members: members.length ? members : [user?.id ?? ""],
+        createdAt: Date.now(),
+      };
+      // Update projects in localStorage
+      const storedProjects = localStorage.getItem("projects");
+      const projectList: Project[] = storedProjects ? JSON.parse(storedProjects) : [];
+      const updatedProjects = [newProject, ...projectList];
+      localStorage.setItem("projects", JSON.stringify(updatedProjects));
+      // Update state
+      setProjects(updatedProjects);
       setName("");
       setDescription("");
       setMembersText("");
@@ -162,7 +172,7 @@ export default function ProjectsPage() {
     }
   }
 
-  // responsive inline adjustment
+  // Responsive inline adjustment
   const gridStyle = { ...styles.grid } as React.CSSProperties;
   if (typeof window !== "undefined" && window.innerWidth < 720) {
     Object.assign(gridStyle, styles.responsiveSingle);

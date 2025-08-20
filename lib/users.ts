@@ -7,7 +7,7 @@ if (!globalAny.__users) {
 const users: Map<string, UserRecord> = globalAny.__users;
 
 // Seed the store with the credentials you provided
-const seededEmail = "mirajhadish48@gmail.com";
+const seededEmail = "miraj@gmail.com";
 if (!users.has(seededEmail)) {
   users.set(seededEmail, {
     id: seededEmail,
