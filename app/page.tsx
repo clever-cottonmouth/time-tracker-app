@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "next/navigation";
@@ -8,10 +10,8 @@ export default function Home() {
   const router = useRouter();
 
   useEffect(() => {
-    if (!loading && user) {
-      router.push("/dashboard");
-    }
-  }, [user, loading, router]);
+    if (!loading && !user) router.push("/login");
+  }, [loading, user, router]);
 
   if (loading) return <p>Loading...</p>;
 
