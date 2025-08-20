@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSession } from "@/lib/session";
+import { getUserByEmail, validateUser } from "@/lib/users";
 
 export async function POST(req: Request) {
   try {
@@ -10,22 +11,22 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Email and password required" }, { status: 400 });
     }
 
-    // Simple validation for demo: accept when password === "password"
-    // Replace this block with your own user lookup/verification.
-    if (password !== "password") {
+    const user = getUserByEmail(email);
+    if (!user || !validateUser(email, password)) {
       return NextResponse.json({ message: "Invalid credentials" }, { status: 401 });
     }
 
-    const user = { id: email, email };
-    const token = createSession(user);
+    const token = createSession({ id: user.id, email: user.email });
 
     const secure = process.env.NODE_ENV === "production" ? "Secure; " : "";
     const cookie = `session=${token}; HttpOnly; Path=/; Max-Age=${60 * 60 * 24 * 7}; SameSite=Strict; ${secure}`;
 
-    const res = NextResponse.json({ user }, { status: 200 });
+    const res = NextResponse.json({ user: { id: user.id, email: user.email } }, { status: 200 });
     res.headers.set("Set-Cookie", cookie);
     return res;
-  } catch (err: any) {
-    return NextResponse.json({ message: err?.message || "Login error" }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Login error";
+    return NextResponse.json({ message }, { status: 500 });
   }
 }
+
