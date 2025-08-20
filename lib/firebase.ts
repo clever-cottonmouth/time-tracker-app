@@ -1,6 +1,4 @@
 import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCKrmMYicrxqARUbBFiCu9aeTIN2L_Db0M",
@@ -13,18 +11,40 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = getFirestore(app);
 
-// Client-only analytics initializer. Import and initialize analytics dynamically
-// to avoid running client-only code during server/Turbopack build.
+// Client-only lazy initializers. These functions are safe to import on server
+// because they don't call browser-only APIs until invoked on the client.
+let _auth: ReturnType<typeof import("firebase/auth").getAuth> | undefined;
+let _db: ReturnType<typeof import("firebase/firestore").getFirestore> | undefined;
+
+export async function getAuthClient() {
+  if (typeof window === "undefined") return undefined;
+  try {
+    const mod = await import("firebase/auth");
+    return mod.getAuth(app);
+  } catch (err) {
+    console.warn("Failed to load firebase/auth:", err);
+    return undefined;
+  }
+}
+
+export async function getDbClient() {
+  if (typeof window === "undefined") return undefined;
+  try {
+    const mod = await import("firebase/firestore");
+    return mod.getFirestore(app);
+  } catch (err) {
+    console.warn("Failed to load firebase/firestore:", err);
+    return undefined;
+  }
+}
+
 export async function initAnalytics() {
   if (typeof window === "undefined") return undefined;
   try {
     const { getAnalytics } = await import("firebase/analytics");
     return getAnalytics(app);
   } catch (err) {
-    // Initialization failed (e.g., blocked or unsupported). Log and continue.
     console.warn("Firebase analytics init failed:", err);
     return undefined;
   }
