@@ -17,7 +17,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let mounted = true;
     (async () => {
       try {
-        const res = await fetch("/api/session", { credentials: "same-origin" });
+        const res = await fetch("/api/session", { credentials: "include" }); // <--- send cookie
         if (!mounted) return;
         if (res.ok) {
           const data = await res.json();
@@ -38,7 +38,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return <AuthContext.Provider value={{ user, loading }}>{children}</AuthContext.Provider>;
 }
-
 
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);

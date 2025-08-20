@@ -18,8 +18,9 @@ export async function POST(req: Request) {
 
     const token = createSession({ id: user.id, email: user.email });
 
-    const secure = process.env.NODE_ENV === "production" ? "Secure; " : "";
-    const cookie = `session=${token}; HttpOnly; Path=/; Max-Age=${60 * 60 * 24 * 7}; SameSite=Strict; ${secure}`;
+    const maxAge = 60 * 60 * 24 * 7; // 7 days
+    let cookie = `session=${token}; HttpOnly; Path=/; Max-Age=${maxAge}; SameSite=Lax`;
+    if (process.env.NODE_ENV === "production") cookie += "; Secure";
 
     const res = NextResponse.json({ user: { id: user.id, email: user.email } }, { status: 200 });
     res.headers.set("Set-Cookie", cookie);

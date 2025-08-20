@@ -1,97 +1,126 @@
 "use client";
 
+import React, { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { getTasks } from "@/lib/tasks";
-import { getProjects } from "@/lib/projects";
-import { Task, Project } from "@/lib/types";
-import { Bar } from "react-chartjs-2";
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-} from "chart.js";
-import { format } from "date-fns";
+import Link from "next/link";
 import toast from "react-hot-toast";
-import { onSnapshot, query, collection, where } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend
-);
+type Project = {
+  id: string;
+  name: string;
+  description?: string;
+  members: string[];
+  createdAt?: number;
+};
 
-export default function Dashboard() {
+export default function DashboardPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
-  const [tasks, setTasks] = useState<Task[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
-  const [teamActivity, setTeamActivity] = useState<Task[]>([]);
+  const [loadingProjects, setLoadingProjects] = useState(false);
 
   useEffect(() => {
-    if (!loading && !user) {
-      router.push("/login");
-    }
-  }, [user, loading, router]);
+    if (!loading && !user) router.push("/login");
+  }, [loading, user, router]);
 
   useEffect(() => {
-    if (user) {
-      const fetchData = async () => {
-        const userTasks = await getTasks(user.uid);
-        setTasks(userTasks);
-        const userProjects = await getProjects(user.uid);
-        setProjects(userProjects);
-      };
-      fetchData();
+    let mounted = true;
+    (async () => {
+      setLoadingProjects(true);
+      try {
+        const res = await fetch("/api/projects", { credentials: "include" });
+        if (!mounted) return;
+        if (res.ok) {
+          const data = await res.json();
+          setProjects(Array.isArray(data) ? data : []);
+        } else {
+          setProjects([]);
+          const err = await res.json().catch(() => ({ message: "Failed to load projects" }));
+          toast.error(err?.message || "Failed to load projects");
+        }
+      } catch (err: any) {
+        if (!mounted) return;
+        setProjects([]);
+        toast.error(err?.message || "Failed to load projects");
+      } finally {
+        if (mounted) setLoadingProjects(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
-      // Real-time team view
-      const q = query(collection(db, "tasks"), where("status", "==", "in-progress"));
-      const unsubscribe = onSnapshot(q, (snapshot) => {
-        const activity: Task[] = [];
-        snapshot.forEach((doc) => activity.push({ id: doc.id, ...doc.data() } as Task));
-        setTeamActivity(activity);
-      });
-      return unsubscribe;
-    }
-  }, [user]);
-
-  if (loading || !user) return <p>Loading...</p>;
-
-  // Summary calculations
-  const totalHours = tasks.reduce((acc, task) => acc + (task.loggedTime || 0) / 3600, 0);
-
-  // Chart data (example: hours per day)
-  const chartData = {
-    labels: tasks.map((t) => format(new Date(), "MMM d")), // Simplified
-    datasets: [
-      {
-        label: "Hours Logged",
-        data: tasks.map((t) => (t.loggedTime || 0) / 3600),
-        backgroundColor: "rgba(75,192,192,0.4)",
-      },
-    ],
-  };
+  // Simple summaries (replace with server-side reports when available)
+  const totalProjects = projects.length;
+  const uniqueMembers = Array.from(new Set(projects.flatMap((p) => p.members || []))).length;
 
   return (
-    <div className="p-6">
-      <h1 className="text-3xl font-bold mb-4">Dashboard</h1>
-      <p>Total Hours: {totalHours.toFixed(2)}</p>
-      <Bar data={chartData} />
-      <h2 className="text-2xl mt-4">Team Activity (Real-time)</h2>
-      <ul>
-        {teamActivity.map((task) => (
-          <li key={task.id}>{task.title} - Assigned to {task.assignedTo}</li>
-        ))}
-      </ul>
-    </div>
+    <main className="container-app">
+      <div className="py-4">
+        <h1 className="h3 mb-3">Dashboard / Reports</h1>
+        <p className="text-muted">Summary of your workspace. Replace with detailed reports when available.</p>
+
+        <div className="row g-3 mb-4">
+          <div className="col-sm-4">
+            <div className="card">
+              <div className="card-body">
+                <h5 className="card-title">Projects</h5>
+                <p className="card-text display-6">{loadingProjects ? "…" : totalProjects}</p>
+                <Link href="/projects" className="btn btn-sm btn-outline-primary">
+                  Manage Projects
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-sm-4">
+            <div className="card">
+              <div className="card-body">
+                <h5 className="card-title">Members</h5>
+                <p className="card-text display-6">{loadingProjects ? "…" : uniqueMembers}</p>
+                <Link href="/projects" className="btn btn-sm btn-outline-secondary">
+                  View Members
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-sm-4">
+            <div className="card">
+              <div className="card-body">
+                <h5 className="card-title">Time Reports</h5>
+                <p className="card-text">Use Time Logging to start timers or add manual entries</p>
+                <Link href="/time" className="btn btn-sm btn-outline-success">
+                  Go to Time Logging
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <section>
+          <h2 className="h5 mb-3">Project list</h2>
+          {loadingProjects ? (
+            <div>Loading projects…</div>
+          ) : projects.length === 0 ? (
+            <div className="text-muted">No projects found.</div>
+          ) : (
+            <div className="list-group">
+              {projects.map((p) => (
+                <div key={p.id} className="list-group-item">
+                  <div className="d-flex w-100 justify-content-between">
+                    <h5 className="mb-1">{p.name}</h5>
+                    <small className="text-muted">{p.members?.length ?? 0} members</small>
+                  </div>
+                  <p className="mb-1 text-truncate">{p.description ?? "No description"}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
   );
 }

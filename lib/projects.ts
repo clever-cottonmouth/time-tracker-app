@@ -1,27 +1,41 @@
-import { getDbClient } from "./firebase";
-import { Project } from "./types";
+export type Project = {
+  id: string;
+  name: string;
+  description?: string;
+  members: string[]; // user ids / emails
+  // ...other fields...
+};
 
 export async function createProject(project: Omit<Project, "id">): Promise<Project> {
-  const db = await getDbClient();
-  if (!db) throw new Error("Firestore client not available (client-only).");
-  const { collection, addDoc } = await import("firebase/firestore");
-  const docRef = await addDoc(collection(db, "projects"), project);
-  return { id: docRef.id, ...project };
+  const res = await fetch("/api/projects", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(project),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ message: "Create project failed" }));
+    throw new Error(err?.message || "Create project failed");
+  }
+  return (await res.json()) as Project;
 }
 
-export async function getProjects(userId: string): Promise<Project[]> {
-  const db = await getDbClient();
-  if (!db) return [];
-  const { collection, query, where, getDocs } = await import("firebase/firestore");
-  const q = query(collection(db, "projects"), where("members", "array-contains", userId));
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as Project));
+export async function getProjects(userId?: string): Promise<Project[]> {
+  const qs = userId ? `?userId=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/projects${qs}`, { credentials: "include" });
+  if (!res.ok) {
+    return [];
+  }
+  return (await res.json()) as Project[];
 }
 
 export async function deleteProject(id: string) {
-  const db = await getDbClient();
-  if (!db) throw new Error("Firestore client not available (client-only).");
-  const { doc, deleteDoc } = await import("firebase/firestore");
-  const ref = doc(db, "projects", id);
-  await deleteDoc(ref);
+  const res = await fetch(`/api/projects/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ message: "Delete failed" }));
+    throw new Error(err?.message || "Delete failed");
+  }
 }

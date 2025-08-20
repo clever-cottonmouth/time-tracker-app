@@ -17,7 +17,7 @@ export default function LoginPage() {
       const res = await fetch("/api/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
+        credentials: "include", // <--- ensure cookie is accepted
         body: JSON.stringify({ email, password }),
       });
       if (!res.ok) {
